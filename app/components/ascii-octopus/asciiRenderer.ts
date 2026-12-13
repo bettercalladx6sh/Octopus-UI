@@ -170,7 +170,7 @@ export function createAsciiRenderer(
       : Math.min(width * 0.62, height * 0.74 * aspect);
     const artScale = artW / ART_WIDTH;
     const artH = ART_HEIGHT * artScale;
-    const artX = width / 2 - ART_WIDTH * 0.53 * artScale;
+    const artX = width / 2 - (ART_WIDTH / 2) * artScale;
     const artY = (height - artH) / 2;
 
     field = createOctopusField({
@@ -188,9 +188,9 @@ export function createAsciiRenderer(
       dpr,
       cellW,
       cellH,
-      boxX: artX + 30 * artScale - cellW,
+      boxX: artX - cellW,
       boxY: artY - cellH,
-      boxW: (ART_WIDTH - 30) * artScale + 2 * cellW,
+      boxW: ART_WIDTH * artScale + 2 * cellW,
       boxH: artH + 2 * cellH,
       originX: artX + HUB_X * artScale,
       originY: artY + HUB_Y * artScale,

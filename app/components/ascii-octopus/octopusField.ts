@@ -4,9 +4,11 @@ import {
   DENSITY_COLS,
   DENSITY_ROWS,
   DENSITY_ROWS_DATA,
-} from "./octopusDensity";
+} from "@/app/components/ascii-octopus/octopusDensity";
 import {
   ARM_NODES,
+  ART_H,
+  ART_W,
   HUB_X,
   HUB_Y,
   MANTLE_RADIUS,
@@ -21,21 +23,21 @@ import {
   type BodyPose,
 } from "@/app/components/ascii-octopus/octopusRig";
 
-/** Width / height of the reference artwork, in SVG units. */
-export const ART_WIDTH = DENSITY_COLS * DENSITY_CELL;
-export const ART_HEIGHT = DENSITY_ROWS * DENSITY_CELL;
+/** Width / height of the artwork, in art units. */
+export const ART_WIDTH = ART_W;
+export const ART_HEIGHT = ART_H;
 
 /** Bone index used for the rigid body (mantle and hub). */
 const BODY = -1;
 /** Width of the soft blend between neighbouring bones, in SVG units. */
-const SKIN_SIGMA = 12;
+const SKIN_SIGMA = 18;
 /** Distance from the hub (SVG units) treated as 1.0 for the intro reveal. */
 const REACH = 520;
 /** Spacing of the deformation lattice, in SVG units. */
 const LATTICE = 10;
 const LATTICE_MARGIN = 30;
 /** Blur passes over the lattice motion (each widens the smoothing). */
-const SMOOTH_PASSES = 3;
+const SMOOTH_PASSES = 4;
 const LATTICE_X0 = -LATTICE_MARGIN;
 const LATTICE_Y0 = -LATTICE_MARGIN;
 const LATTICE_COLS = Math.ceil((ART_WIDTH + 2 * LATTICE_MARGIN) / LATTICE) + 1;
@@ -424,7 +426,7 @@ export function createOctopusField(grid: GridSpec): OctopusField {
     // Space far from the arm's centreline (webbing and haze between arms) is
     // only loosely attached: it follows the arm partway and the body partway,
     // so it stretches like soft tissue instead of swinging off.
-    const loose = smoothstep(26, 80, Math.abs(across)) * 0.75;
+    const loose = smoothstep(44, 95, Math.abs(across)) * 0.7;
     if (loose > 0) {
       placeBody(n, breath);
       placed[0] = ax + (placed[0] - ax) * loose;

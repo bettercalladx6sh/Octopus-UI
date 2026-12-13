@@ -1,150 +1,150 @@
 /**
  * Skeletal rig for the octopus.
  *
- * Every arm is a spine traced from the reference SVG (in SVG units, base
+ * Every arm is a spine traced from the reference artwork (in art units, base
  * first). At runtime each spine is a chain of rigid segments with fixed length,
  * so arms bend like a muscular hydrostat: curvature changes and travels along
  * the arm, but the arm never stretches like rubber.
  */
 
-/** Where the arms meet under the mantle. */
-export const HUB_X = 560;
-export const HUB_Y = 360;
-/** Centre and radius of the mantle (head). */
-export const MANTLE_X = 725;
-export const MANTLE_Y = 220;
-export const MANTLE_RADIUS = 125;
+/** Size of the artwork, in art units. */
+export const ART_W = 633;
+export const ART_H = 666;
 
+/** Where the arms meet, just under the head. */
+export const HUB_X = 318;
+export const HUB_Y = 242;
+/** Centre and radius of the mantle (the head), in art units. */
+export const MANTLE_X = 318;
+export const MANTLE_Y = 104;
+export const MANTLE_RADIUS = 104;
+
+/**
+ * Arm spines traced along the centre of each arm in the reference artwork
+ * (base first): a front-facing octopus with eight long arms, each ending in
+ * a hook.
+ */
 const ARM_SPINES: readonly (readonly [number, number])[][] = [
-  // Large hook rising over the head and curling down at the far left.
+  // Left back arm: rises beside the head and hooks over and down.
   [
-    [500, 330],
-    [450, 305],
-    [400, 265],
-    [380, 205],
-    [365, 150],
-    [350, 105],
-    [325, 65],
-    [280, 38],
-    [215, 28],
-    [165, 40],
-    [130, 68],
-    [118, 100],
-    [122, 118],
+    [262.8, 243],
+    [220.8, 256.8],
+    [193.8, 250.8],
+    [180.6, 232.8],
+    [177, 211.8],
+    [169.8, 191.4],
+    [155.4, 177],
+    [136.8, 174.6],
+    [121.8, 183],
+    [114, 199.8],
+    [114, 217.8],
+    [121.2, 229.8],
+    [129, 233.4],
   ],
-  // Outer left arm, sweeping left and curling down.
+  // Left side arm: sweeps out sideways, tip curling back under.
   [
-    [470, 330],
-    [400, 295],
-    [330, 270],
-    [250, 255],
-    [170, 250],
-    [110, 265],
-    [80, 295],
-    [68, 335],
-    [72, 375],
-    [88, 408],
+    [247.8, 319.8],
+    [193.8, 333],
+    [139.8, 337.8],
+    [91.8, 337.8],
+    [55.8, 343.8],
+    [35.4, 358.2],
+    [30.6, 377.4],
+    [41.4, 395.4],
+    [60, 400.2],
+    [75, 384.6],
   ],
-  // Inner left arm, curling down and back to the right.
+  // Left lower arm: flows down and out, tip hooking up.
   [
-    [480, 345],
-    [400, 320],
-    [320, 305],
-    [250, 298],
-    [200, 305],
-    [172, 330],
-    [160, 370],
-    [158, 420],
-    [165, 460],
-    [190, 495],
-    [230, 507],
-    [262, 494],
+    [262.8, 337.8],
+    [217.8, 372.6],
+    [169.8, 405],
+    [115.8, 438.6],
+    [73.8, 471],
+    [53.4, 499.8],
+    [54.6, 529.8],
+    [70.8, 553.8],
+    [93, 559.8],
+    [112.8, 546.6],
+    [115.8, 531],
   ],
-  // Short arm reaching straight left.
+  // Left front arm: hangs down the middle, then sweeps left into a hook.
   [
-    [500, 380],
-    [430, 392],
-    [360, 392],
-    [290, 380],
-    [235, 372],
+    [295.8, 289.8],
+    [292.8, 343.8],
+    [289.8, 403.8],
+    [283.8, 463.8],
+    [265.8, 511.8],
+    [229.8, 544.8],
+    [187.8, 565.8],
+    [154.8, 589.8],
+    [151.8, 619.8],
+    [175.8, 640.8],
+    [205.8, 642.6],
+    [228.6, 622.8],
   ],
-  // Small arm arching up beside the head.
+  // Right back arm.
   [
-    [590, 310],
-    [565, 250],
-    [535, 205],
-    [495, 182],
-    [458, 186],
-    [440, 205],
+    [373.8, 243],
+    [415.8, 256.8],
+    [442.8, 250.8],
+    [456.6, 232.8],
+    [460.8, 211.8],
+    [468.6, 190.8],
+    [483, 177],
+    [502.8, 174.6],
+    [517.8, 183.6],
+    [525, 199.8],
+    [523.8, 217.8],
+    [516.6, 229.8],
+    [508.8, 233.4],
   ],
-  // Arm hanging below the body and curling right.
+  // Right side arm.
   [
-    [560, 380],
-    [505, 410],
-    [470, 445],
-    [468, 480],
-    [495, 505],
-    [545, 512],
-    [600, 505],
-    [640, 488],
-    [668, 466],
-    [682, 448],
+    [391.8, 319.8],
+    [445.8, 333],
+    [499.8, 337.8],
+    [547.8, 337.8],
+    [582.6, 345],
+    [603, 359.4],
+    [606.6, 378.6],
+    [594.6, 396.6],
+    [574.8, 399],
+    [562.8, 382.2],
   ],
-  // Long lower-right arm ending in a downward curl.
+  // Right lower arm.
   [
-    [600, 420],
-    [680, 440],
-    [770, 442],
-    [860, 432],
-    [950, 432],
-    [1010, 450],
-    [1028, 490],
-    [1010, 530],
-    [965, 555],
-    [915, 566],
-    [870, 560],
+    [373.8, 342.6],
+    [421.8, 378.6],
+    [475.8, 414.6],
+    [529.8, 450.6],
+    [573, 484.8],
+    [597, 514.8],
+    [601.8, 543],
+    [589.8, 561],
+    [570.6, 563.4],
+    [553.8, 549],
+    [550.8, 532.8],
   ],
-  // Arm stretched out to the right.
+  // Right front arm: hangs down the middle, then sweeps right into a hook.
   [
-    [640, 365],
-    [720, 362],
-    [800, 366],
-    [880, 375],
-    [960, 382],
-    [1030, 392],
-  ],
-  // Arm dropping down on the right.
-  [
-    [700, 400],
-    [790, 418],
-    [845, 445],
-    [868, 485],
-    [868, 522],
-    [848, 543],
-    [818, 548],
-  ],
-  // Right arm curling up into a hook.
-  [
-    [640, 330],
-    [720, 328],
-    [800, 330],
-    [870, 325],
-    [930, 315],
-    [975, 290],
-    [1000, 250],
-    [1005, 205],
-    [988, 165],
-    [952, 150],
-    [918, 156],
-    [905, 180],
+    [340.8, 289.8],
+    [343.8, 343.8],
+    [349.8, 403.8],
+    [358.8, 463.8],
+    [385.8, 511.8],
+    [427.8, 544.8],
+    [475.8, 565.8],
+    [511.8, 589.8],
+    [520.8, 619.8],
+    [502.8, 637.8],
+    [469.8, 642.6],
+    [439.8, 624.6],
   ],
 ];
 
-/**
- * Motion strength per arm (same order as ARM_SPINES). The short arm and the
- * arch carry broad patches of faint ink, so they move more gently.
- */
-const ARM_AMPLITUDE = [1, 1, 1, 0.5, 0.45, 0.85, 1, 0.9, 0.9, 1];
+/** Motion strength per arm (same order as ARM_SPINES). */
+const ARM_AMPLITUDE = [0.9, 1, 1, 0.95, 0.9, 1, 1, 0.95];
 
 /** Nodes per arm after resampling. */
 export const ARM_NODES = 32;
@@ -333,7 +333,7 @@ export function getArms(): Arm[] {
 }
 
 /** Length of one swim stroke, in seconds. */
-const STROKE_PERIOD = 8;
+const STROKE_PERIOD = 6.5;
 const STROKE_TAIL = Math.exp(-0.85 * 4.5);
 
 /**
@@ -364,13 +364,13 @@ export interface BodyPose {
 
 export function bodyPose(t: number, out: BodyPose): void {
   // Hovering drift plus a forward surge that follows each stroke.
-  const surge = 14 * stroke(t - 0.3);
+  const surge = 26 * stroke(t - 0.3);
   out.tx =
-    Math.sin(t * 0.29) * 7 + Math.sin(t * 0.13 + 1.3) * 5 + SWIM_DX * surge;
+    Math.sin(t * 0.29) * 14 + Math.sin(t * 0.13 + 1.3) * 9 + SWIM_DX * surge;
   out.ty =
-    Math.sin(t * 0.47) * 8 + Math.sin(t * 0.21 + 0.4) * 4 + SWIM_DY * surge;
+    Math.sin(t * 0.47) * 12 + Math.sin(t * 0.21 + 0.4) * 7 + SWIM_DY * surge;
   out.angle =
-    Math.sin(t * 0.23) * 0.03 +
+    Math.sin(t * 0.23) * 0.055 +
     Math.sin(t * 0.09 + 2) * 0.02 -
     0.025 * stroke(t - 0.15);
   out.cos = Math.cos(out.angle);
@@ -452,17 +452,17 @@ export function poseArms(t: number, poses: ArmPose[]): void {
       arm.segAngle[0] +
       arm.lenScale *
         (arm.amp *
-          (0.06 * Math.sin(tt * 0.55 + ph) +
-            0.03 * Math.sin(tt * 1.2 + ph * 2.1)) +
-          0.1 * c0 * arm.trailSign);
+          (0.11 * Math.sin(tt * 0.55 + ph) +
+            0.05 * Math.sin(tt * 1.2 + ph * 2.1)) +
+          0.13 * c0 * arm.trailSign);
     // Each arm alternates between livelier and calmer spells.
     const activity =
       arm.amp *
       arm.lenScale *
-      (0.75 + 0.35 * (0.5 + 0.5 * Math.sin(t * 0.11 + ph * 1.3)));
+      (1.0 + 0.45 * (0.5 + 0.5 * Math.sin(t * 0.11 + ph * 1.3)));
     // Coil / uncoil of the tip (radians of extra turn across the distal half).
     const coil =
-      1.25 * Math.sin(tt * 0.36 + ph * 1.3) + 0.45 * Math.sin(tt * 0.81 + ph);
+      1.7 * Math.sin(tt * 0.42 + ph * 1.3) + 0.6 * Math.sin(tt * 0.93 + ph);
     // Arms reach out a little while gliding, and pull in slightly when coiling.
     const reach =
       1 + 0.018 * Math.sin(tt * 0.27 + ph * 0.7) + 0.022 * lagStroke[N - 1];
@@ -475,8 +475,8 @@ export function poseArms(t: number, poses: ArmPose[]): void {
         const u = j * du;
         const c = lagStroke[j];
         const wave =
-          (1.7 * Math.sin(6.6 * u - tt * 0.95 + ph) +
-            0.6 * Math.sin(13.5 * u - tt * 1.7 + ph * 1.9)) *
+          (1.9 * Math.sin(6.6 * u - tt * 1.15 + ph) +
+            0.7 * Math.sin(13.5 * u - tt * 2.0 + ph * 1.9)) *
           (0.25 + u) *
           activity;
         const tip =
