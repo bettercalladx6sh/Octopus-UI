@@ -163,23 +163,19 @@ export function createAsciiRenderer(
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
 
-    // Font scales with the viewport so the grid stays dense on every screen.
-    fontPx = Math.max(5.5, Math.min(10, width / 150));
+    // Font scales with the canvas so the octopus keeps a dense, even grain.
+    fontPx = Math.max(5.5, Math.min(7, width / 100));
     ctx!.font = `${fontPx}px ${fontFamily}`;
     cellW = ctx!.measureText("M").width || fontPx * 0.6;
     cellH = fontPx * LINE_HEIGHT;
     cols = Math.ceil(width / cellW);
     rows = Math.ceil(height / cellH);
 
-    // Fit the artwork, always whole and with breathing room. Large and wide
-    // screens keep the full size (the hero's height caps it); phones and
-    // tablets get a proportionally smaller octopus with margins on each side.
+    // Fit the artwork whole, with a margin on every side. The canvas is a
+    // square that bleeds past its layout box, so this margin is where the
+    // arms swing and the intro's measuring box and grid are drawn.
     const aspect = ART_WIDTH / ART_HEIGHT;
-    const portrait = width < height;
-    const sideFit = width < 480 ? 0.84 : width < 900 ? 0.8 : 0.7;
-    const artW = portrait
-      ? Math.min(width * sideFit, height * 0.72 * aspect)
-      : Math.min(width * sideFit, height * 0.84 * aspect);
+    const artW = Math.min(width * 0.74, height * 0.74 * aspect);
     const artScale = artW / ART_WIDTH;
     const artH = ART_HEIGHT * artScale;
     const artX = width / 2 - (ART_WIDTH / 2) * artScale;

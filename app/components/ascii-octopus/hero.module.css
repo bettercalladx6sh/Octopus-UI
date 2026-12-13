@@ -1,31 +1,274 @@
 /*
- * Hero layout lives in a CSS module, not Tailwind utilities: Tailwind v4 puts
- * utilities in cascade layers and needs recent browsers (Safari 16.4+,
- * Chrome 111+). On older phones those rules are dropped, the section
- * collapses to 0 px and the octopus never draws. Plain CSS with fallbacks
- * works everywhere.
+ * Landing hero. Layout lives in a CSS module rather than Tailwind utilities:
+ * Tailwind v4 puts utilities in cascade layers and needs recent browsers
+ * (Safari 16.4+, Chrome 111+). On older phones those rules are dropped and
+ * the octopus would never get a size. Plain CSS with fallbacks works
+ * everywhere.
+ *
+ * Mobile first: copy stacked over the octopus, centred. From 900px the copy
+ * and the octopus sit side by side, aligned with the navbar's 1100px column.
  */
 
 .hero {
+  --text: #ffffff;
+  --muted: rgba(202, 202, 202, 0.62);
+  --accent: #7cd4ff;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
   position: relative;
   width: 100%;
   overflow: hidden;
   background: #0d0d0d;
-  /* Each line overrides the previous one where the browser supports it. */
-  height: 62vh;
-  height: min(62vh, 118vw);
-  height: min(62svh, 118vw);
-  min-height: 340px;
-  max-height: 720px;
+  color: var(--text);
+  font-family: var(--font-inter-sans), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 40px 16px 24px;
+}
+
+/* ---------- Copy ---------- */
+
+.copy {
+  /* Above the canvas, which bleeds past its box. */
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 560px;
+  text-align: center;
+  animation: rise 700ms var(--ease) 150ms both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px 0 4px;
+  margin-bottom: 20px;
+  border-radius: 50px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color: rgba(230, 230, 230, 0.85);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 150ms;
+}
+
+.eyebrow:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.eyebrow svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.6;
+  transition: transform 300ms var(--ease);
+}
+
+.eyebrow:hover svg {
+  transform: translateX(2px);
+}
+
+.eyebrowBadge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 50px;
+  background: rgba(0, 115, 255, 0.18);
+  color: rgba(122, 168, 255, 0.95);
+  font-size: 11px;
+}
+
+.title {
+  margin: 0;
+  font-size: 32px;
+  font-size: clamp(30px, 7.4vw, 44px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.titleDim {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.lede {
+  margin: 18px 0 0;
+  max-width: 460px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 28px;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 50px;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 150ms,
+    transform 300ms var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.primary {
+  background: rgba(85, 207, 255, 0.14);
+  color: var(--accent);
+}
+
+.primary:hover {
+  background: rgba(85, 207, 255, 0.22);
+}
+
+.secondary {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f2f2f2;
+}
+
+.secondary:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.primary:active,
+.secondary:active {
+  transform: scale(0.97);
+}
+
+.eyebrow:focus-visible,
+.primary:focus-visible,
+.secondary:focus-visible {
+  outline: 2px solid #55cfff;
+  outline-offset: 2px;
+}
+
+/* ---------- Octopus ---------- */
+
+/*
+ * A square box sets the octopus's size. The canvas bleeds 8% past it on
+ * every side, so arm tips and the intro grid have room to move without
+ * being clipped or crowding the copy.
+ */
+.art {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  /* Clears the canvas bleed when stacked under the copy. */
+  margin-top: 28px;
+}
+
+.art::before {
+  content: "";
+  display: block;
+  padding-top: 100%;
 }
 
 .canvas {
   position: absolute;
-  top: 0;
-  left: 0;
+  top: -8%;
+  left: -8%;
   display: block;
-  width: 100%;
-  height: 100%;
+  width: 116%;
+  height: 116%;
   font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo,
     Consolas, monospace;
+}
+
+/* ---------- Larger screens ---------- */
+
+@media (min-width: 640px) {
+  .inner {
+    padding: 56px 24px 32px;
+  }
+
+  .art {
+    max-width: 480px;
+  }
+}
+
+@media (min-width: 900px) {
+  .inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 56px;
+    padding: 48px 24px 56px;
+  }
+
+  .copy {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .title {
+    font-size: clamp(34px, 3vw, 42px);
+  }
+
+  .actions {
+    justify-content: flex-start;
+  }
+
+  .art {
+    justify-self: end;
+    max-width: 500px;
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .eyebrow {
+    font-size: 11.5px;
+  }
+
+  .primary,
+  .secondary {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy {
+    animation: none;
+  }
 }

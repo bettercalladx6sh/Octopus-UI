@@ -6,19 +6,18 @@ import { sound } from "@/app/components/sound/soundEngine";
 import styles from "./hero.module.css";
 
 /**
- * Full-screen black hero with a living ASCII octopus.
+ * Landing hero: headline, description and calls to action on the left, the
+ * living ASCII octopus on the right (stacked on small screens).
  *
  * The component renders once; all animation runs imperatively on a canvas via
  * requestAnimationFrame, so React never re-renders during playback.
  */
 export default function AsciiOctopusHero() {
-  const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const section = sectionRef.current;
     const canvas = canvasRef.current;
-    if (!section || !canvas) return;
+    if (!canvas) return;
 
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
@@ -32,10 +31,11 @@ export default function AsciiOctopusHero() {
       onIntroStart: () => sound.entry(),
     });
 
-    // Size the canvas to the section. Older browsers without ResizeObserver
+    // The canvas sizes itself from CSS (a square that bleeds slightly past
+    // its column so swinging arms are never clipped). Older browsers without ResizeObserver
     // fall back to window resize events.
     const measure = () => {
-      const rect = section.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
       renderer.resize(rect.width, rect.height);
     };
     measure();
@@ -45,7 +45,7 @@ export default function AsciiOctopusHero() {
         const { width, height } = entry.contentRect;
         renderer.resize(width, height);
       });
-      resizeObserver.observe(section);
+      resizeObserver.observe(canvas);
     } else {
       window.addEventListener("resize", measure);
     }
@@ -56,7 +56,7 @@ export default function AsciiOctopusHero() {
       visibility = new IntersectionObserver(([entry]) => {
         renderer.setRunning(entry.isIntersecting);
       });
-      visibility.observe(section);
+      visibility.observe(canvas);
     } else {
       renderer.setRunning(true);
     }
@@ -78,16 +78,43 @@ export default function AsciiOctopusHero() {
   }, []);
 
   return (
-    <section
-      ref={sectionRef}
-      aria-label="Animated ASCII octopus"
-      className={styles.hero}
-    >
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className={styles.canvas}
-      />
+    <section className={styles.hero} aria-labelledby="hero-title">
+      <div className={styles.inner}>
+        <div className={styles.copy}>
+          <a className={styles.eyebrow} href="#generator">
+            <span className={styles.eyebrowBadge}>New</span>
+            Turn any SVG into living ASCII
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M4.5 3 7.5 6l-3 3" />
+            </svg>
+          </a>
+          <h1 id="hero-title" className={styles.title}>
+            Interfaces that breathe,{" "}
+            <span className={styles.titleDim}>move and feel alive.</span>
+          </h1>
+          <p className={styles.lede}>
+            Octopus UI is a library of animated ASCII components for React.
+            Turn any artwork into living characters, tune motion and density in
+            the playground, and ship hero sections people actually remember.
+          </p>
+          <div className={styles.actions}>
+            <a className={styles.primary} href="#library">
+              Explore components
+            </a>
+            <a className={styles.secondary} href="#docs">
+              Documentation
+            </a>
+          </div>
+        </div>
+        <div className={styles.art}>
+          <canvas
+            ref={canvasRef}
+            aria-label="Animated ASCII octopus"
+            role="img"
+            className={styles.canvas}
+          />
+        </div>
+      </div>
     </section>
   );
 }
