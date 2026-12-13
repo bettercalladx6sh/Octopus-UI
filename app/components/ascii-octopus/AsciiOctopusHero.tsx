@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { createAsciiRenderer } from "@/app/components/ascii-octopus/asciiRenderer";
 import { sound } from "@/app/components/sound/soundEngine";
+import styles from "./hero.module.css";
 
 /**
  * Full-screen black hero with a living ASCII octopus.
@@ -31,29 +32,47 @@ export default function AsciiOctopusHero() {
       onIntroStart: () => sound.entry(),
     });
 
-    const resizeObserver = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      renderer.resize(width, height);
-    });
-    resizeObserver.observe(section);
+    // Size the canvas to the section. Older browsers without ResizeObserver
+    // fall back to window resize events.
+    const measure = () => {
+      const rect = section.getBoundingClientRect();
+      renderer.resize(rect.width, rect.height);
+    };
+    measure();
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(([entry]) => {
+        const { width, height } = entry.contentRect;
+        renderer.resize(width, height);
+      });
+      resizeObserver.observe(section);
+    } else {
+      window.addEventListener("resize", measure);
+    }
 
-    // Only animate while the hero is on screen.
-    const visibility = new IntersectionObserver(([entry]) => {
-      renderer.setRunning(entry.isIntersecting);
-    });
-    visibility.observe(section);
+    // Only animate while the hero is on screen (always, if unsupported).
+    let visibility: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      visibility = new IntersectionObserver(([entry]) => {
+        renderer.setRunning(entry.isIntersecting);
+      });
+      visibility.observe(section);
+    } else {
+      renderer.setRunning(true);
+    }
 
     // Re-measure once the web font is ready so glyph cells are exact.
     let cancelled = false;
-    document.fonts?.ready.then(() => {
+    document.fonts?.ready?.then(() => {
       if (!cancelled)
         renderer.setFontFamily(getComputedStyle(canvas).fontFamily);
     });
 
     return () => {
       cancelled = true;
-      resizeObserver.disconnect();
-      visibility.disconnect();
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", measure);
+      visibility?.disconnect();
       renderer.destroy();
     };
   }, []);
@@ -62,12 +81,12 @@ export default function AsciiOctopusHero() {
     <section
       ref={sectionRef}
       aria-label="Animated ASCII octopus"
-      className="relative h-[min(62svh,118vw)] min-h-[340px] max-h-[720px] w-full overflow-hidden bg-[#0D0D0D]"
+      className={styles.hero}
     >
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className="absolute inset-0 block h-full w-full font-mono"
+        className={styles.canvas}
       />
     </section>
   );

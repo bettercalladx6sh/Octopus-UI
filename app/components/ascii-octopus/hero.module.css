@@ -1,0 +1,31 @@
+/*
+ * Hero layout lives in a CSS module, not Tailwind utilities: Tailwind v4 puts
+ * utilities in cascade layers and needs recent browsers (Safari 16.4+,
+ * Chrome 111+). On older phones those rules are dropped, the section
+ * collapses to 0 px and the octopus never draws. Plain CSS with fallbacks
+ * works everywhere.
+ */
+
+.hero {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: #0d0d0d;
+  /* Each line overrides the previous one where the browser supports it. */
+  height: 62vh;
+  height: min(62vh, 118vw);
+  height: min(62svh, 118vw);
+  min-height: 340px;
+  max-height: 720px;
+}
+
+.canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo,
+    Consolas, monospace;
+}

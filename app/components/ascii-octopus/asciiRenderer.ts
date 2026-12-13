@@ -70,7 +70,9 @@ export function createAsciiRenderer(
   const color = opts.color ?? "#ffffff";
   const background = opts.background ?? "#000000";
   let fontFamily = opts.fontFamily ?? "ui-monospace, monospace";
-  const timeScale = opts.reducedMotion ? 0.25 : 1;
+  // Reduced motion keeps the octopus gently alive (at a quarter speed it read
+  // as frozen on phones), but skips the intro and the glyph sweeps.
+  const timeScale = opts.reducedMotion ? 0.5 : 1;
 
   let width = 0;
   let height = 0;
