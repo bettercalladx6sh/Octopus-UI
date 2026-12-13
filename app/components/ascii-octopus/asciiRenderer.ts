@@ -10,6 +10,7 @@ import {
   drawIntroWireframe,
   type IntroLayout,
 } from "@/app/components/ascii-octopus/introWireframe";
+import { createAsciiSweep } from "@/app/components/ascii-octopus/asciiSweep";
 
 /** Light-to-dense character ramp. Index 0 (space) is never drawn. */
 const RAMP = " .,:;-=+*o#%&@";
@@ -27,6 +28,8 @@ const SMOOTHING = 12;
 const ALPHA_STEPS = 10;
 /** Densest glyphs from this level up get a faint glow baked into the atlas. */
 const GLOW_FROM = 9;
+/** When the ASCII sweep starts revealing the octopus (s into the intro). */
+const SWEEP_START = INTRO_TIMING.octopusStart - 0.1;
 
 export interface AsciiRendererOptions {
   color?: string;
@@ -91,6 +94,9 @@ export function createAsciiRenderer(
   let intro: IntroLayout | null = null;
   let lastNow = 0;
   let introStarted = false;
+  // The octopus is revealed by an ASCII glyph band sweeping across it.
+  const sweep = createAsciiSweep();
+  let sweepDone = !!opts.reducedMotion;
 
   /**
    * White glyphs, one column per density level and one row per opacity step.
@@ -190,6 +196,16 @@ export function createAsciiRenderer(
       originY: artY + HUB_Y * artScale,
       fontFamily,
     };
+    sweep.layout(
+      width,
+      height,
+      dpr,
+      intro.originX,
+      intro.originY,
+      { x: intro.boxX, y: intro.boxY, w: intro.boxW, h: intro.boxH },
+      cellW,
+      cellH,
+    );
     target = new Float32Array(cols * rows);
     shown = new Float32Array(cols * rows);
     primed = false;
@@ -198,12 +214,9 @@ export function createAsciiRenderer(
 
   function draw(dt: number) {
     if (!field) return;
-    // The octopus grows outward from its body once the blueprint is laid out.
-    const reveal = Math.min(
-      1,
-      Math.max(0, (introTime - INTRO_TIMING.octopusStart) / INTRO_TIMING.octopusDuration),
-    );
-    field.evaluate(animTime, reveal, target);
+    // The full octopus is always simulated; during the intro the sweep
+    // decides which parts of it are visible yet.
+    field.evaluate(animTime, 1, target);
 
     // Ease displayed density towards the field so glyphs morph rather than pop.
     if (!primed) {
@@ -215,18 +228,14 @@ export function createAsciiRenderer(
         shown[i] += (target[i] - shown[i]) * k;
     }
 
+    const sweeping = !sweepDone && sweep.update(introTime - SWEEP_START);
+    if (!sweeping && introTime > SWEEP_START) sweepDone = true;
+
     ctx!.setTransform(1, 0, 0, 1, 0, 0);
     ctx!.fillStyle = background;
     ctx!.fillRect(0, 0, canvas.width, canvas.height);
 
     const levels = RAMP.length - 1;
-    // While resolving, glyphs are capped at light marks (dots, commas) and
-    // thicken to the full ramp: a wireframe filling in to a solid body.
-    const capK = Math.min(
-      1,
-      Math.max(0, (introTime - INTRO_TIMING.octopusStart) / (INTRO_TIMING.octopusDuration * 0.85)),
-    );
-    const maxLevel = Math.max(1, Math.round(1 + capK * capK * (levels - 1)));
     const cw = cellW * dpr;
     const ch = cellH * dpr;
     const fadeLo = THRESHOLD - 0.04;
@@ -234,20 +243,25 @@ export function createAsciiRenderer(
     for (let r = 0; r < rows; r++) {
       const y = Math.round(r * ch) - pad;
       const base = r * cols;
+      const cy = (r + 0.5) * cellH;
       for (let c = 0; c < cols; c++) {
         const v = shown[base + c];
         // Silhouette: fade characters in and out instead of popping them.
         const edge = (v - fadeLo) / fadeSpan;
         if (edge <= 0) continue;
-        const ea = edge >= 1 ? 1 : edge * edge * (3 - 2 * edge);
+        let ea = edge >= 1 ? 1 : edge * edge * (3 - 2 * edge);
+        if (sweeping) {
+          ea *= sweep.reveal((c + 0.5) * cellW, cy);
+          if (ea < 0.01) continue;
+        }
         const n = v <= THRESHOLD ? 0 : (v - THRESHOLD) / (1 - THRESHOLD);
         const L = Math.pow(n > 1 ? 1 : n, GAMMA) * levels;
         const fl = Math.floor(L);
-        const g = Math.min(maxLevel, Math.min(levels, fl + 1));
+        const g = Math.min(levels, fl + 1);
         // Crossfade into the next glyph over the top 40% of each level.
         const frac = L - fl;
         let w = 0;
-        if (g < maxLevel && frac > 0.6) {
+        if (g < levels && frac > 0.6) {
           const q = (frac - 0.6) / 0.4;
           w = q * q * (3 - 2 * q);
         }
@@ -257,9 +271,21 @@ export function createAsciiRenderer(
       }
     }
 
+    if (sweeping) {
+      sweep.draw(ctx!, sampleShown, animTime);
+    }
+
     if (intro && introTime < INTRO_TIMING.total) {
       drawIntroWireframe(ctx!, intro, introTime);
     }
+  }
+
+  /** Displayed octopus density at a CSS-pixel point. */
+  function sampleShown(x: number, y: number): number {
+    const c = Math.floor(x / cellW);
+    const r = Math.floor(y / cellH);
+    if (c < 0 || r < 0 || c >= cols || r >= rows) return 0;
+    return shown[r * cols + c];
   }
 
   function frame(now: number) {

@@ -6,7 +6,8 @@
  *  0.15 – 1.25  bright probe dots travel along the grid lines to the outline
  *  0.35 – 1.25  a dotted measuring box grows from the body to the full
  *               artwork, with live "W × H  t=…s" and coordinate read-outs
- *  0.95 – 2.70  the octopus resolves inside it (see INTRO_TIMING.octopus*)
+ *  0.85 – 2.65  an ASCII glyph ring grows from the body and reveals the octopus
+ *               (see asciiSweep.ts)
  *  1.90 – 2.80  the blueprint fades away, leaving only the octopus
  */
 export const INTRO_TIMING = {
