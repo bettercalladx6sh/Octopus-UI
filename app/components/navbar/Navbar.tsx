@@ -16,10 +16,10 @@ interface ProductLink {
 
 // Placeholder destinations: swap in your real routes.
 const PRODUCTS: ProductLink[] = [
-  { name: "Library", hint: "Animated ASCII components", href: "#library" },
-  { name: "Playground", hint: "Tune motion and density live", href: "#playground", isNew: true },
-  { name: "Generator", hint: "Turn any SVG into living ASCII", href: "#generator" },
-  { name: "Templates", hint: "Hero sections ready to ship", href: "#templates" },
+  { name: "Library", hint: "Animated React components", href: "#library" },
+  { name: "Playground", hint: "Tune easing, timing and springs live", href: "#playground", isNew: true },
+  { name: "Blocks", hint: "Full sections built from components", href: "#blocks" },
+  { name: "Templates", hint: "Landing pages ready to ship", href: "#templates" },
 ];
 
 const LINKS = [
