@@ -20,8 +20,13 @@
   }
 }
 
+/* The site is dark-only; this also colours iOS overscroll. */
+html,
 body {
-  background: var(--background);
+  background: #0d0d0d;
+}
+
+body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
