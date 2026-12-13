@@ -5,6 +5,50 @@ import { createAsciiRenderer } from "@/app/components/ascii-octopus/asciiRendere
 import { sound } from "@/app/components/sound/soundEngine";
 import styles from "./hero.module.css";
 
+/** The stack the components are built on, shown in the hero badge. */
+const STACK = [
+  {
+    name: "React",
+    logo: (
+      <svg
+        viewBox="-11.5 -10.23 23 20.46"
+        width="15"
+        height="14"
+        aria-hidden="true"
+      >
+        <circle r="2.05" fill="#61dafb" />
+        <g stroke="#61dafb" strokeWidth="1" fill="none">
+          <ellipse rx="11" ry="4.2" />
+          <ellipse rx="11" ry="4.2" transform="rotate(60)" />
+          <ellipse rx="11" ry="4.2" transform="rotate(120)" />
+        </g>
+      </svg>
+    ),
+  },
+  {
+    name: "Motion",
+    logo: (
+      <svg viewBox="0 0 25.364 9" width="15" height="6" aria-hidden="true">
+        <path
+          fill="#fff312"
+          d="M9.587 0 4.57 9H0l3.917-7.028C4.524.883 6.039 0 7.301 0ZM20.794 2.25C20.794 1.007 21.817 0 23.079 0c1.262 0 2.285 1.007 2.285 2.25S24.341 4.5 23.079 4.5c-1.262 0-2.285-1.007-2.285-2.25ZM10.443 0h4.57L9.997 9h-4.57Zm5.398 0h4.57l-3.917 7.028C15.887 8.117 14.372 9 13.11 9h-2.285Z"
+        />
+      </svg>
+    ),
+  },
+  {
+    name: "Tailwind CSS",
+    logo: (
+      <svg viewBox="0 4.8 24 14.4" width="14" height="9" aria-hidden="true">
+        <path
+          fill="#38bdf8"
+          d="M12 4.8q-4.8 0-6 4.8 1.8-2.4 4.2-1.8c.913.228 1.565.89 2.288 1.624C13.666 10.618 15.027 12 18 12q4.8 0 6-4.8-1.8 2.4-4.2 1.8c-.913-.228-1.565-.89-2.288-1.624C16.337 6.182 14.976 4.8 12 4.8M6 12q-4.8 0-6 4.8 1.8-2.4 4.2-1.8c.913.228 1.565.89 2.288 1.624 1.177 1.194 2.538 2.576 5.512 2.576q4.8 0 6-4.8-1.8 2.4-4.2 1.8c-.913-.228-1.565-.89-2.288-1.624C10.337 13.382 8.976 12 6 12"
+        />
+      </svg>
+    ),
+  },
+];
+
 /**
  * Landing hero: headline, description and calls to action on the left, the
  * living ASCII octopus on the right (stacked on small screens).
@@ -81,21 +125,34 @@ export default function AsciiOctopusHero() {
     <section className={styles.hero} aria-labelledby="hero-title">
       <div className={styles.inner}>
         <div className={styles.copy}>
-          <a className={styles.eyebrow} href="#generator">
-            <span className={styles.eyebrowBadge}>New</span>
-            Turn any SVG into living ASCII
-            <svg viewBox="0 0 12 12" aria-hidden="true">
-              <path d="M4.5 3 7.5 6l-3 3" />
-            </svg>
-          </a>
+          <div className={styles.stack}>
+            <ul
+              className={styles.stackLogos}
+              aria-label="React, Motion and Tailwind CSS"
+            >
+              {STACK.map(({ name, logo }) => (
+                <li key={name} className={styles.stackLogo} title={name}>
+                  {logo}
+                </li>
+              ))}
+            </ul>
+            <span className={styles.stackText}>
+              <span className={styles.stackShort}>
+                Engineered with top tech
+              </span>
+              <span className={styles.stackLong}>
+                Built with modern engineering standards
+              </span>
+            </span>
+          </div>
           <h1 id="hero-title" className={styles.title}>
             Interfaces that breathe,{" "}
             <span className={styles.titleDim}>move and feel alive.</span>
           </h1>
           <p className={styles.lede}>
-            Octopus UI is a library of animated ASCII components for React.
-            Turn any artwork into living characters, tune motion and density in
-            the playground, and ship hero sections people actually remember.
+            Octopus UI is a library of beautifully animated front-end
+            components. Copy them into your project, tune every curve and
+            timing, and ship interfaces that feel alive from the first frame.
           </p>
           <div className={styles.actions}>
             <a className={styles.primary} href="#library">
