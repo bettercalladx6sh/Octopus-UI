@@ -39,8 +39,10 @@ export interface SweepSettings {
   displace: number;
   /** Contrast applied before picking a glyph. */
   contrast: number;
-  /** How far the octopus dims under the band (0..1). */
+  /** How far the octopus dims under the band during the intro (0..1). */
   fade: number;
+  /** How far it dims under the band on the repeating passes (0..1). */
+  overlayFade: number;
 }
 
 export const SWEEP_DEFAULTS: SweepSettings = {
@@ -57,6 +59,7 @@ export const SWEEP_DEFAULTS: SweepSettings = {
   displace: 7,
   contrast: 1.2,
   fade: 0.75,
+  overlayFade: 0.45,
 };
 
 /** Dark-to-bright ramp of packed 5x5 bitmaps (bit 0 = bottom-right). */
@@ -102,9 +105,13 @@ export interface AsciiSweep {
   ): void;
   /**
    * Advances the sweep to `elapsed` seconds since it started. Returns false
-   * before it starts and once it has completely finished.
+   * once it has completely finished.
+   *
+   * `revealing` (the intro) hides the octopus ahead of the ring and builds it
+   * up behind it. Otherwise the ring is a pure overlay: the octopus stays
+   * fully drawn and the glyphs just wash over it.
    */
-  update(elapsed: number): boolean;
+  update(elapsed: number, revealing?: boolean): boolean;
   /**
    * How visible the octopus is at a point (0..1): hidden ahead of the band,
    * dimmed under it, fully shown once the band has passed.
@@ -136,6 +143,7 @@ export function createAsciiSweep(settings: Partial<SweepSettings> = {}): AsciiSw
   let ascii = new Float32Array(0);
   let head = 0;
   let active = false;
+  let revealing = true;
 
   // Glyph atlas: one slot per glyph, with a soft glow baked in.
   const atlas = document.createElement("canvas");
@@ -212,7 +220,8 @@ export function createAsciiSweep(settings: Partial<SweepSettings> = {}): AsciiSw
       buildAtlas();
     },
 
-    update(elapsed) {
+    update(elapsed, reveal = true) {
+      revealing = reveal;
       if (elapsed < 0) {
         active = true;
         head = -1;
@@ -240,6 +249,8 @@ export function createAsciiSweep(settings: Partial<SweepSettings> = {}): AsciiSw
     reveal(x, y) {
       if (!active) return 1;
       const i = cellIndex(x, y);
+      // Overlay passes only soften the octopus under the glyphs a little.
+      if (!revealing) return 1 - s.overlayFade * ascii[i];
       return swap[i] * (1 - s.fade * ascii[i]);
     },
 

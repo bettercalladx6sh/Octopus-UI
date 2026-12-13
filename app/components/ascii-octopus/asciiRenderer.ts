@@ -30,6 +30,12 @@ const ALPHA_STEPS = 10;
 const GLOW_FROM = 9;
 /** When the ASCII sweep starts revealing the octopus (s into the intro). */
 const SWEEP_START = INTRO_TIMING.octopusStart - 0.1;
+/**
+ * After the intro, the glyph ring washes over the octopus again every this
+ * many seconds. These passes are overlay only: the octopus is never hidden
+ * or re-revealed.
+ */
+const SWEEP_INTERVAL = 9;
 
 export interface AsciiRendererOptions {
   color?: string;
@@ -97,6 +103,9 @@ export function createAsciiRenderer(
   // The octopus is revealed by an ASCII glyph band sweeping across it.
   const sweep = createAsciiSweep();
   let sweepDone = !!opts.reducedMotion;
+  /** Clock time (s) of the next overlay pass, and of the one running. */
+  let nextPass = Infinity;
+  let passStart = -1;
 
   /**
    * White glyphs, one column per density level and one row per opacity step.
@@ -234,8 +243,23 @@ export function createAsciiRenderer(
         shown[i] += (target[i] - shown[i]) * k;
     }
 
-    const sweeping = !sweepDone && sweep.update(introTime - SWEEP_START);
-    if (!sweeping && introTime > SWEEP_START) sweepDone = true;
+    let sweeping = false;
+    if (!sweepDone) {
+      sweeping = sweep.update(introTime - SWEEP_START);
+      if (!sweeping && introTime > SWEEP_START) {
+        sweepDone = true;
+        if (!opts.reducedMotion) nextPass = introTime + SWEEP_INTERVAL;
+      }
+    } else {
+      if (passStart < 0 && introTime >= nextPass) passStart = introTime;
+      if (passStart >= 0) {
+        sweeping = sweep.update(introTime - passStart, false);
+        if (!sweeping) {
+          passStart = -1;
+          nextPass = introTime + SWEEP_INTERVAL;
+        }
+      }
+    }
 
     ctx!.setTransform(1, 0, 0, 1, 0, 0);
     ctx!.fillStyle = background;
