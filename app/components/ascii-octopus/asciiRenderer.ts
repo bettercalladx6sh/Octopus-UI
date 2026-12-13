@@ -169,14 +169,15 @@ export function createAsciiRenderer(
     cols = Math.ceil(width / cellW);
     rows = Math.ceil(height / cellH);
 
-    // Fit the artwork. On wide screens it is contained with breathing room;
-    // on portrait screens it slightly overflows the sides (only the outermost
-    // arm tips are cropped) so the octopus still reads as large.
+    // Fit the artwork, always whole and with breathing room. Large and wide
+    // screens keep the full size (the hero's height caps it); phones and
+    // tablets get a proportionally smaller octopus with margins on each side.
     const aspect = ART_WIDTH / ART_HEIGHT;
     const portrait = width < height;
+    const sideFit = width < 480 ? 0.84 : width < 900 ? 0.8 : 0.7;
     const artW = portrait
-      ? Math.min(width * (width < 500 ? 1.1 : 0.94), height * 0.72 * aspect)
-      : Math.min(width * 0.7, height * 0.84 * aspect);
+      ? Math.min(width * sideFit, height * 0.72 * aspect)
+      : Math.min(width * sideFit, height * 0.84 * aspect);
     const artScale = artW / ART_WIDTH;
     const artH = ART_HEIGHT * artScale;
     const artX = width / 2 - (ART_WIDTH / 2) * artScale;

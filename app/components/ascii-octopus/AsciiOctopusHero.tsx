@@ -62,7 +62,7 @@ export default function AsciiOctopusHero() {
     <section
       ref={sectionRef}
       aria-label="Animated ASCII octopus"
-      className="relative h-[62svh] min-h-[380px] max-h-[720px] w-full overflow-hidden bg-[#0D0D0D]"
+      className="relative h-[min(62svh,118vw)] min-h-[340px] max-h-[720px] w-full overflow-hidden bg-[#0D0D0D]"
     >
       <canvas
         ref={canvasRef}
