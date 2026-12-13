@@ -1,0 +1,308 @@
+import {
+  ART_HEIGHT,
+  ART_WIDTH,
+  createOctopusField,
+  type OctopusField,
+} from "@/app/components/ascii-octopus/octopusField";
+import { HUB_X, HUB_Y } from "@/app/components/ascii-octopus/octopusRig";
+import {
+  INTRO_TIMING,
+  drawIntroWireframe,
+  type IntroLayout,
+} from "@/app/components/ascii-octopus/introWireframe";
+
+/** Light-to-dense character ramp. Index 0 (space) is never drawn. */
+const RAMP = " .,:;-=+*o#%&@";
+/** Densities below this are left black. */
+const THRESHOLD = 0.1;
+const GAMMA = 0.85;
+const LINE_HEIGHT = 1.12;
+/** How quickly each cell follows the field (1/s). Softens glyph changes. */
+const SMOOTHING = 12;
+/**
+ * Opacity steps baked into the glyph atlas. Cells crossfade between adjacent
+ * glyphs (and fade in/out at the silhouette) using these, so a character
+ * never pops on, off, or into the next symbol in a single frame.
+ */
+const ALPHA_STEPS = 10;
+/** Densest glyphs from this level up get a faint glow baked into the atlas. */
+const GLOW_FROM = 9;
+
+export interface AsciiRendererOptions {
+  color?: string;
+  background?: string;
+  fontFamily?: string;
+  reducedMotion?: boolean;
+  /** Called once, on the first frame of the entry animation. */
+  onIntroStart?: () => void;
+}
+
+export interface AsciiRenderer {
+  resize(width: number, height: number): void;
+  setRunning(running: boolean): void;
+  setFontFamily(fontFamily: string): void;
+  destroy(): void;
+}
+
+/**
+ * Draws the animated octopus into a canvas as a grid of monospace glyphs.
+ *
+ * Glyphs are pre-rendered once into an atlas and blitted per cell, which keeps
+ * a full-screen grid (~15k cells) to a few ms per frame. Everything happens
+ * outside React; the component only owns the canvas element.
+ */
+export function createAsciiRenderer(
+  canvas: HTMLCanvasElement,
+  opts: AsciiRendererOptions = {},
+): AsciiRenderer {
+  const ctx = canvas.getContext("2d", { alpha: false });
+  if (!ctx) throw new Error("2D canvas not supported");
+
+  const color = opts.color ?? "#ffffff";
+  const background = opts.background ?? "#000000";
+  let fontFamily = opts.fontFamily ?? "ui-monospace, monospace";
+  const timeScale = opts.reducedMotion ? 0.25 : 1;
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let fontPx = 12;
+  let cellW = 7;
+  let cellH = 13;
+  let cols = 0;
+  let rows = 0;
+  let field: OctopusField | null = null;
+  let target = new Float32Array(0);
+  let shown = new Float32Array(0);
+  let primed = false;
+
+  const atlas = document.createElement("canvas");
+  const actx = atlas.getContext("2d")!;
+  let slotW = 0;
+  let slotH = 0;
+  /** Transparent margin around each atlas slot, so glows are not clipped. */
+  let pad = 0;
+
+  let raf = 0;
+  let running = false;
+  let animTime = Math.random() * 100; // start mid-motion
+  // Reduced motion skips the blueprint intro entirely.
+  let introTime = opts.reducedMotion ? INTRO_TIMING.total : 0;
+  let intro: IntroLayout | null = null;
+  let lastNow = 0;
+  let introStarted = false;
+
+  /**
+   * White glyphs, one column per density level and one row per opacity step.
+   * Sparse glyphs are also dimmer, so arm edges recede and the dense body
+   * reads as closer: depth from texture alone, with no colour. The densest
+   * glyphs carry a soft glow, baked in once so it costs nothing per frame.
+   */
+  function buildAtlas() {
+    pad = Math.ceil(3 * dpr);
+    slotW = Math.ceil(cellW * dpr) + 2 * pad;
+    slotH = Math.ceil(cellH * dpr) + 2 * pad;
+    atlas.width = slotW * RAMP.length;
+    atlas.height = slotH * ALPHA_STEPS;
+    actx.clearRect(0, 0, atlas.width, atlas.height);
+    actx.font = `${fontPx * dpr}px ${fontFamily}`;
+    actx.textAlign = "center";
+    actx.textBaseline = "middle";
+    actx.fillStyle = color;
+    const levels = RAMP.length - 1;
+    for (let k = 0; k < ALPHA_STEPS; k++) {
+      const stepAlpha = (k + 1) / ALPHA_STEPS;
+      for (let i = 1; i < RAMP.length; i++) {
+        const glow = i >= GLOW_FROM;
+        actx.shadowColor = glow ? `rgba(255,255,255,${0.32 * stepAlpha})` : "transparent";
+        actx.shadowBlur = glow ? 5 * dpr : 0;
+        actx.globalAlpha = (0.38 + 0.62 * Math.pow(i / levels, 0.7)) * stepAlpha;
+        actx.fillText(RAMP[i], i * slotW + slotW / 2, k * slotH + slotH / 2);
+      }
+    }
+    actx.shadowColor = "transparent";
+    actx.shadowBlur = 0;
+    actx.globalAlpha = 1;
+  }
+
+  /** Blits glyph level g at opacity a (0..1) into the cell at (x, y). */
+  function blit(g: number, a: number, x: number, y: number) {
+    const k = Math.round(a * ALPHA_STEPS) - 1;
+    if (k < 0) return;
+    if (g >= GLOW_FROM) {
+      // Full slot, so the glow halo is not clipped.
+      ctx!.drawImage(atlas, g * slotW, k * slotH, slotW, slotH, x, y, slotW, slotH);
+    } else {
+      // Plain glyphs only need the cell itself: ~2.5x fewer pixels per blit.
+      const iw = slotW - 2 * pad;
+      const ih = slotH - 2 * pad;
+      ctx!.drawImage(atlas, g * slotW + pad, k * slotH + pad, iw, ih, x + pad, y + pad, iw, ih);
+    }
+  }
+
+  function layout() {
+    if (width === 0 || height === 0) return;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+
+    // Font scales with the viewport so the grid stays dense on every screen.
+    fontPx = Math.max(5.5, Math.min(10, width / 150));
+    ctx!.font = `${fontPx}px ${fontFamily}`;
+    cellW = ctx!.measureText("M").width || fontPx * 0.6;
+    cellH = fontPx * LINE_HEIGHT;
+    cols = Math.ceil(width / cellW);
+    rows = Math.ceil(height / cellH);
+
+    // Fit the artwork. On wide screens it is contained with breathing room;
+    // on portrait screens it slightly overflows the sides (only the outermost
+    // arm tips are cropped) so the octopus still reads as large.
+    const aspect = ART_WIDTH / ART_HEIGHT;
+    const portrait = width < height;
+    const artW = portrait
+      ? Math.min(width * (width < 500 ? 1.1 : 0.9), height * 0.62 * aspect)
+      : Math.min(width * 0.62, height * 0.74 * aspect);
+    const artScale = artW / ART_WIDTH;
+    const artH = ART_HEIGHT * artScale;
+    const artX = width / 2 - ART_WIDTH * 0.53 * artScale;
+    const artY = (height - artH) / 2;
+
+    field = createOctopusField({
+      cols,
+      rows,
+      originX: -artX / artScale,
+      originY: -artY / artScale,
+      cellW: cellW / artScale,
+      cellH: cellH / artScale,
+    });
+    // The measuring box hugs the artwork and grows out of the octopus's body.
+    intro = {
+      width,
+      height,
+      dpr,
+      cellW,
+      cellH,
+      boxX: artX + 30 * artScale - cellW,
+      boxY: artY - cellH,
+      boxW: (ART_WIDTH - 30) * artScale + 2 * cellW,
+      boxH: artH + 2 * cellH,
+      originX: artX + HUB_X * artScale,
+      originY: artY + HUB_Y * artScale,
+      fontFamily,
+    };
+    target = new Float32Array(cols * rows);
+    shown = new Float32Array(cols * rows);
+    primed = false;
+    buildAtlas();
+  }
+
+  function draw(dt: number) {
+    if (!field) return;
+    // The octopus grows outward from its body once the blueprint is laid out.
+    const reveal = Math.min(
+      1,
+      Math.max(0, (introTime - INTRO_TIMING.octopusStart) / INTRO_TIMING.octopusDuration),
+    );
+    field.evaluate(animTime, reveal, target);
+
+    // Ease displayed density towards the field so glyphs morph rather than pop.
+    if (!primed) {
+      shown.set(target);
+      primed = true;
+    } else {
+      const k = 1 - Math.exp(-dt * SMOOTHING);
+      for (let i = 0; i < shown.length; i++)
+        shown[i] += (target[i] - shown[i]) * k;
+    }
+
+    ctx!.setTransform(1, 0, 0, 1, 0, 0);
+    ctx!.fillStyle = background;
+    ctx!.fillRect(0, 0, canvas.width, canvas.height);
+
+    const levels = RAMP.length - 1;
+    // While resolving, glyphs are capped at light marks (dots, commas) and
+    // thicken to the full ramp: a wireframe filling in to a solid body.
+    const capK = Math.min(
+      1,
+      Math.max(0, (introTime - INTRO_TIMING.octopusStart) / (INTRO_TIMING.octopusDuration * 0.85)),
+    );
+    const maxLevel = Math.max(1, Math.round(1 + capK * capK * (levels - 1)));
+    const cw = cellW * dpr;
+    const ch = cellH * dpr;
+    const fadeLo = THRESHOLD - 0.04;
+    const fadeSpan = 0.09;
+    for (let r = 0; r < rows; r++) {
+      const y = Math.round(r * ch) - pad;
+      const base = r * cols;
+      for (let c = 0; c < cols; c++) {
+        const v = shown[base + c];
+        // Silhouette: fade characters in and out instead of popping them.
+        const edge = (v - fadeLo) / fadeSpan;
+        if (edge <= 0) continue;
+        const ea = edge >= 1 ? 1 : edge * edge * (3 - 2 * edge);
+        const n = v <= THRESHOLD ? 0 : (v - THRESHOLD) / (1 - THRESHOLD);
+        const L = Math.pow(n > 1 ? 1 : n, GAMMA) * levels;
+        const fl = Math.floor(L);
+        const g = Math.min(maxLevel, Math.min(levels, fl + 1));
+        // Crossfade into the next glyph over the top 40% of each level.
+        const frac = L - fl;
+        let w = 0;
+        if (g < maxLevel && frac > 0.6) {
+          const q = (frac - 0.6) / 0.4;
+          w = q * q * (3 - 2 * q);
+        }
+        const x = Math.round(c * cw) - pad;
+        blit(g, (1 - w) * ea, x, y);
+        if (w > 0) blit(g + 1, w * ea, x, y);
+      }
+    }
+
+    if (intro && introTime < INTRO_TIMING.total) {
+      drawIntroWireframe(ctx!, intro, introTime);
+    }
+  }
+
+  function frame(now: number) {
+    raf = requestAnimationFrame(frame);
+    const elapsed = lastNow ? (now - lastNow) / 1000 : 0;
+    lastNow = now;
+    // Motion uses a capped step (no jumps after a stall); the reveal uses real
+    // time so it never drags on slow devices.
+    const dt = Math.min(0.1, elapsed);
+    animTime += dt * timeScale;
+    if (!introStarted && introTime < INTRO_TIMING.total) {
+      introStarted = true;
+      opts.onIntroStart?.();
+    }
+    introTime += Math.min(elapsed, 0.5);
+    draw(dt);
+  }
+
+  return {
+    resize(w, h) {
+      width = w;
+      height = h;
+      layout();
+      draw(0);
+    },
+    setRunning(next) {
+      if (next === running) return;
+      running = next;
+      if (running) {
+        lastNow = 0;
+        raf = requestAnimationFrame(frame);
+      } else {
+        cancelAnimationFrame(raf);
+      }
+    },
+    setFontFamily(next) {
+      fontFamily = next;
+      layout();
+      draw(0);
+    },
+    destroy() {
+      cancelAnimationFrame(raf);
+      running = false;
+    },
+  };
+}
