@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import { createAsciiRenderer } from "@/app/components/ascii-octopus/asciiRenderer";
-import { sound } from "@/app/components/sound/soundEngine";
 import styles from "./hero.module.css";
 
 /** The stack the components are built on, shown in the hero badge. */
@@ -82,8 +81,6 @@ export default function AsciiOctopusHero() {
       background: "#0D0D0D",
       fontFamily: getComputedStyle(canvas).fontFamily,
       reducedMotion,
-      // The entry sound starts with the blueprint intro.
-      onIntroStart: () => sound.entry(),
     });
 
     // The canvas sizes itself from CSS (a square that bleeds slightly past

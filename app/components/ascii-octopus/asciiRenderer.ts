@@ -42,8 +42,6 @@ export interface AsciiRendererOptions {
   background?: string;
   fontFamily?: string;
   reducedMotion?: boolean;
-  /** Called once, on the first frame of the entry animation. */
-  onIntroStart?: () => void;
 }
 
 export interface AsciiRenderer {
@@ -101,7 +99,6 @@ export function createAsciiRenderer(
   let introTime = opts.reducedMotion ? INTRO_TIMING.total : 0;
   let intro: IntroLayout | null = null;
   let lastNow = 0;
-  let introStarted = false;
   // The octopus is revealed by an ASCII glyph band sweeping across it.
   const sweep = createAsciiSweep();
   let sweepDone = !!opts.reducedMotion;
@@ -325,10 +322,6 @@ export function createAsciiRenderer(
     // time so it never drags on slow devices.
     const dt = Math.min(0.1, elapsed);
     animTime += dt * timeScale;
-    if (!introStarted && introTime < INTRO_TIMING.total) {
-      introStarted = true;
-      opts.onIntroStart?.();
-    }
     introTime += Math.min(elapsed, 0.5);
     draw(dt);
   }

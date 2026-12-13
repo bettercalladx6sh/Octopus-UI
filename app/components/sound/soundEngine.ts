@@ -1,14 +1,13 @@
 /**
- * Tiny Web Audio sound engine. Every sound is synthesised at play time, so
- * there are no audio files to download.
+ * Tiny Web Audio sound engine for hover feedback. The sound is synthesised
+ * at play time, so there are no audio files to download.
  *
- *  - entry(): a soft blooming chord with an airy swell and a few gentle
- *    ticks, played once as the octopus intro begins.
- *  - tick():  a short, rounded "tk" for hovering, like spinning a wheel
+ *  - tick(): a short, rounded "tk" for hovering, like spinning a wheel
  *    picker. Never sharp: the click is band-limited and has a soft body.
  *
- * Browsers may block audio until the visitor has interacted with the site
- * (autoplay policy). entry() tries at the intro's start and skips if blocked.
+ * Browsers block audio until the visitor has interacted with the site
+ * (autoplay policy), so ticks stay silent until the first click, tap or key
+ * press (see installUnlock).
  */
 
 type Listener = () => void;
@@ -19,20 +18,12 @@ const MASTER_VOLUME = 0.45;
 const TICK_GAP = 0.035;
 /** Hover tick loudness (0..1, before the master volume). */
 const HOVER_LEVEL = 0.13;
-/**
- * If the browser holds audio back at first, the entry sound may still start
- * this long after the intro began (e.g. the visitor clicks straight away);
- * after that it is skipped rather than playing out of sync.
- */
-const ENTRY_GRACE_MS = 1200;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let reverb: ConvolverNode | null = null;
 let noise: AudioBuffer | null = null;
 let enabled = true;
 let loadedPref = false;
-let entryPlayed = false;
 let lastTick = 0;
 const listeners = new Set<Listener>();
 
@@ -65,12 +56,6 @@ function ensureContext(): AudioContext | null {
     warmth.frequency.value = 3800;
     master.connect(warmth).connect(ctx.destination);
 
-    reverb = ctx.createConvolver();
-    reverb.buffer = makeImpulse(ctx, 2.4);
-    const wet = ctx.createGain();
-    wet.gain.value = 0.35;
-    reverb.connect(wet).connect(master);
-
     noise = makeNoise(ctx, 2);
   }
   if (ctx.state === "suspended") void ctx.resume();
@@ -84,30 +69,12 @@ function makeNoise(c: AudioContext, seconds: number): AudioBuffer {
   return buf;
 }
 
-/** Synthetic room: decaying stereo noise. */
-function makeImpulse(c: AudioContext, seconds: number): AudioBuffer {
-  const len = Math.floor(c.sampleRate * seconds);
-  const buf = c.createBuffer(2, len, c.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = buf.getChannelData(ch);
-    for (let i = 0; i < len; i++) {
-      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
-    }
-  }
-  return buf;
-}
-
 /** One soft tick at time `at`. `pitch` scales the tone (1 = default). */
-function playTick(c: AudioContext, at: number, pitch: number, level: number, send = 0) {
+function playTick(c: AudioContext, at: number, pitch: number, level: number) {
   if (!master || !noise) return;
   const out = c.createGain();
   out.gain.value = level;
   out.connect(master);
-  if (send > 0 && reverb) {
-    const s = c.createGain();
-    s.gain.value = send;
-    out.connect(s).connect(reverb);
-  }
 
   // Click: a few ms of noise, band-limited so it reads as "tk" not "tsk".
   const src = c.createBufferSource();
@@ -140,68 +107,6 @@ function playTick(c: AudioContext, at: number, pitch: number, level: number, sen
   osc.connect(bodyEnv).connect(out);
   osc.start(at);
   osc.stop(at + 0.05);
-}
-
-function playEntry(c: AudioContext) {
-  if (!master || !reverb || !noise) return;
-  const t0 = c.currentTime + 0.03;
-
-  // 1. Airy swell: noise through a slowly opening low-pass.
-  const air = c.createBufferSource();
-  air.buffer = noise;
-  air.loop = true;
-  const airFilter = c.createBiquadFilter();
-  airFilter.type = "lowpass";
-  airFilter.Q.value = 0.7;
-  airFilter.frequency.setValueAtTime(250, t0);
-  airFilter.frequency.exponentialRampToValueAtTime(1100, t0 + 1.1);
-  airFilter.frequency.exponentialRampToValueAtTime(400, t0 + 2.6);
-  const airEnv = c.createGain();
-  airEnv.gain.setValueAtTime(0, t0);
-  airEnv.gain.linearRampToValueAtTime(0.025, t0 + 0.9);
-  airEnv.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.8);
-  air.connect(airFilter).connect(airEnv);
-  airEnv.connect(master);
-  airEnv.connect(reverb);
-  air.start(t0);
-  air.stop(t0 + 3);
-
-  // 2. Blooming chord (D major add9, spread wide), detuned pairs for width.
-  const chord = [146.83, 220.0, 329.63, 369.99, 440.0, 659.25];
-  const padFilter = c.createBiquadFilter();
-  padFilter.type = "lowpass";
-  padFilter.Q.value = 0.5;
-  padFilter.frequency.setValueAtTime(300, t0);
-  padFilter.frequency.exponentialRampToValueAtTime(1300, t0 + 1.4);
-  padFilter.frequency.exponentialRampToValueAtTime(900, t0 + 4);
-  const padEnv = c.createGain();
-  padEnv.gain.setValueAtTime(0, t0);
-  padEnv.gain.linearRampToValueAtTime(0.05, t0 + 1.2);
-  padEnv.gain.setTargetAtTime(0.0001, t0 + 1.6, 0.9);
-  padFilter.connect(padEnv);
-  padEnv.connect(master);
-  padEnv.connect(reverb);
-  chord.forEach((f, i) => {
-    for (const detune of [-6, 6]) {
-      const o = c.createOscillator();
-      o.type = "sine";
-      o.frequency.value = f;
-      o.detune.value = detune;
-      const g = c.createGain();
-      // Higher notes sit quieter and enter a touch later: the chord blooms.
-      g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(1 / (1 + i * 0.6), t0 + 0.25 + i * 0.12);
-      o.connect(g).connect(padFilter);
-      o.start(t0);
-      o.stop(t0 + 6);
-    }
-  });
-
-  // 3. A scatter of soft ticks, like the blueprint probes landing.
-  for (let i = 0; i < 7; i++) {
-    const at = t0 + 0.18 + i * 0.13 + Math.random() * 0.04;
-    playTick(c, at, 1.1 + i * 0.07, 0.07 * (1 - i * 0.08), 0.6);
-  }
 }
 
 function emit() {
@@ -247,33 +152,8 @@ export const sound = {
   },
 
   /**
-   * Plays the entry sound in sync with the octopus intro. Call it on the
-   * intro's first frame.
-   *
-   * Browsers may refuse audio until the visitor has interacted with the
-   * page (autoplay policy). When that happens the sound is attempted for a
-   * short grace period and then dropped, so it never plays late.
-   */
-  entry() {
-    loadPref();
-    if (!enabled || entryPlayed) return;
-    const c = ensureContext();
-    if (!c) return;
-    const requested = performance.now();
-    const go = () => {
-      if (entryPlayed || !enabled) return;
-      if (performance.now() - requested > ENTRY_GRACE_MS) return;
-      entryPlayed = true;
-      playEntry(c);
-    };
-    if (c.state === "running") go();
-    else void c.resume().then(go, () => {});
-  },
-
-  /**
    * Lets audio start on the visitor's first click, tap or key press, so
-   * hover ticks work even if the browser blocked the entry sound. Returns a
-   * cleanup function.
+   * hover ticks can play from then on. Returns a cleanup function.
    */
   installUnlock(): () => void {
     const events = ["pointerdown", "keydown", "touchend"] as const;

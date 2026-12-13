@@ -45,7 +45,7 @@ export default function Navbar() {
   const soundOn = useSyncExternalStore(sound.subscribe, sound.isEnabled, () => true);
 
   // Audio can only start after a gesture: the first click, tap or key press
-  // anywhere unlocks it and plays the entry sound.
+  // anywhere unlocks it for the hover ticks.
   useEffect(() => sound.installUnlock(), []);
 
   // One soft tick each time the mouse moves onto a different control,
