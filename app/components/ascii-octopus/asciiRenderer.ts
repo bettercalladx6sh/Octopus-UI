@@ -166,8 +166,8 @@ export function createAsciiRenderer(
     const aspect = ART_WIDTH / ART_HEIGHT;
     const portrait = width < height;
     const artW = portrait
-      ? Math.min(width * (width < 500 ? 1.1 : 0.9), height * 0.62 * aspect)
-      : Math.min(width * 0.62, height * 0.74 * aspect);
+      ? Math.min(width * (width < 500 ? 1.1 : 0.94), height * 0.72 * aspect)
+      : Math.min(width * 0.7, height * 0.84 * aspect);
     const artScale = artW / ART_WIDTH;
     const artH = ART_HEIGHT * artScale;
     const artX = width / 2 - (ART_WIDTH / 2) * artScale;
@@ -181,6 +181,12 @@ export function createAsciiRenderer(
       cellW: cellW / artScale,
       cellH: cellH / artScale,
     });
+    // Breathing room between the measuring box and the artwork, kept small
+    // enough that the box (and its label above) still fits in the hero.
+    const boxPad = Math.max(
+      cellW,
+      Math.min(28, artW * 0.06, (height - artH) / 2 - 18),
+    );
     // The measuring box hugs the artwork and grows out of the octopus's body.
     intro = {
       width,
@@ -188,10 +194,10 @@ export function createAsciiRenderer(
       dpr,
       cellW,
       cellH,
-      boxX: artX - cellW,
-      boxY: artY - cellH,
-      boxW: ART_WIDTH * artScale + 2 * cellW,
-      boxH: artH + 2 * cellH,
+      boxX: artX - boxPad,
+      boxY: artY - boxPad,
+      boxW: ART_WIDTH * artScale + 2 * boxPad,
+      boxH: artH + 2 * boxPad,
       originX: artX + HUB_X * artScale,
       originY: artY + HUB_Y * artScale,
       fontFamily,
