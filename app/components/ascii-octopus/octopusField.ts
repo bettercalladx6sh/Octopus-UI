@@ -43,6 +43,21 @@ const LATTICE_Y0 = -LATTICE_MARGIN;
 const LATTICE_COLS = Math.ceil((ART_WIDTH + 2 * LATTICE_MARGIN) / LATTICE) + 1;
 const LATTICE_ROWS = Math.ceil((ART_HEIGHT + 2 * LATTICE_MARGIN) / LATTICE) + 1;
 
+/**
+ * The four almond eyes, as in the reference artwork: an upper inner pair and
+ * a lower outer pair, tilted down towards the middle. Centres are in art
+ * units; `angle` is the tilt of the long axis (radians, y down).
+ */
+export const EYES: readonly { x: number; y: number; angle: number }[] = [
+  { x: 273, y: 146, angle: 0.6 },
+  { x: 259, y: 171, angle: 0.62 },
+  { x: 368, y: 146, angle: -0.6 },
+  { x: 383, y: 171, angle: -0.62 },
+];
+/** Half the length and half the height of one eye, in art units. */
+export const EYE_HALF_LENGTH = 17;
+export const EYE_HALF_HEIGHT = 6.5;
+
 let field: Float32Array | null = null;
 
 /** Decodes the packed density rows into a 0..1 float grid (once). */
@@ -359,6 +374,11 @@ export interface OctopusField {
    * `intro` (0..1) grows the octopus outward from its body.
    */
   evaluate(t: number, intro: number, out: Float32Array): void;
+  /**
+   * Where the eyes are after the last `evaluate`, so they ride the body as it
+   * drifts and breathes. Writes x, y (art units), angle and scale per eye.
+   */
+  eyes(out: Float32Array): void;
 }
 
 /**
@@ -437,7 +457,41 @@ export function createOctopusField(grid: GridSpec): OctopusField {
     }
   }
 
+  /** A rest point carried by the (smoothed) lattice motion, like the ink. */
+  function carry(x: number, y: number, o: number[]) {
+    const gx = (x - LATTICE_X0) / LATTICE;
+    const gy = (y - LATTICE_Y0) / LATTICE;
+    const cx = Math.floor(gx);
+    const cy = Math.floor(gy);
+    const fx = gx - cx;
+    const fy = gy - cy;
+    const n = cy * LATTICE_COLS + cx;
+    const W = LATTICE_COLS;
+    const w00 = (1 - fx) * (1 - fy);
+    const w10 = fx * (1 - fy);
+    const w01 = (1 - fx) * fy;
+    const w11 = fx * fy;
+    o[0] =
+      x + dispX[n] * w00 + dispX[n + 1] * w10 + dispX[n + W] * w01 + dispX[n + W + 1] * w11;
+    o[1] =
+      y + dispY[n] * w00 + dispY[n + 1] * w10 + dispY[n + W] * w01 + dispY[n + W + 1] * w11;
+  }
+  const p0 = [0, 0];
+  const p1 = [0, 0];
+
   return {
+    eyes(out) {
+      for (let i = 0; i < EYES.length; i++) {
+        const e = EYES[i];
+        carry(e.x, e.y, p0);
+        carry(e.x + Math.cos(e.angle) * 10, e.y + Math.sin(e.angle) * 10, p1);
+        out[i * 4] = p0[0];
+        out[i * 4 + 1] = p0[1];
+        out[i * 4 + 2] = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+        out[i * 4 + 3] = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / 10;
+      }
+    },
+
     evaluate(t, intro, out) {
       out.fill(0);
       cover.fill(0);
